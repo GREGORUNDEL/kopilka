@@ -141,7 +141,7 @@ function renderKopilka(){
   const G=UI.ch.group||"week";
   h+=`<section class="card chart-card" id="kBarsC"><h2>Доходы и расходы</h2><div class="cap" id="barsCap">${G==="week"?(()=>{const sh=ws.slice(-13),nd=b.KAI.need;return "Выше нормы KAI без разовых: "+sh.filter(w=>reg(w)>=nd).length+" из "+sh.length+" последних недель"})():"Отложено = доходы − расходы"}</div>
     <div class="seg" role="group" aria-label="Группировка" style="margin-top:12px">${[["week","Недели"],["month","Месяцы"],["year","Годы"]].map(([k,l])=>`<button data-act="chgroup" data-v="${k}" aria-pressed="${G===k}">${l}</button>`).join("")}</div>
-    <div class="chart hs" id="barsChart"></div><div class="legend" id="barsLegend"></div><p class="note" style="text-align:center">Листай график вбок. Нажми на столбец, чтобы увидеть суммы.</p></section>`;
+    <div class="chart hs" id="barsChart"></div><div class="legend" id="barsLegend"></div><p class="note" style="text-align:center">Листай график вбок. Нажми на столбец, чтобы увидеть его сумму.</p></section>`;
   h+=`<section class="card chart-card" id="kRateC"><h2>Курс иены</h2><div class="cap" id="rateCap">¥ за 1 €, последние 90 дней</div><div class="chart" id="rateChart"></div>
     <div class="note">Выше курс — дешевле цель. Каждые 5 ¥ меняют цель KAI примерно на ${eur(Math.abs(goal(c[UI.budget],c.KAI,cr.rate-5,c)-goal(c[UI.budget],c.KAI,cr.rate,c)))} €.</div></section>`;
   h+=`</div></div><p class="note" style="text-align:center;margin:0 16px">Прогноз = накоплено к началу этой недели + темп законченных недель × ${m.left} нед (${m.left-c.extraPayouts} + ${c.extraPayouts} выплата) · отпускные ${eur(c.holidayEur)} € · недели с ${dmy(parseD(ledgerStart()))} считаются из операций</p></main>`;
@@ -149,9 +149,10 @@ function renderKopilka(){
   return h;
 }
 function drawJapanBars(first){
-  const S={mode:"total",group:UI.ch.group||"week",sel:UI.ch.sel};const bs=chartData(S.group,"expense",null);
+  const S={mode:"total",group:UI.ch.group||"week",sel:UI.ch.sel,bar:UI.ch.bar};const bs=chartData(S.group,"expense",null);
   if(S.sel!=null&&S.sel>=bs.length)S.sel=UI.ch.sel=null;
-  drawChart(bs,S,{box:$("barsChart"),legend:$("barsLegend"),pop:true,first,onPick:i=>{UI.ch.sel=UI.ch.sel===i?null:i;drawJapanBars(false)}});
+  /* each bar is picked on its own; the same bar again closes the card */
+  drawChart(bs,S,{box:$("barsChart"),legend:$("barsLegend"),pop:true,first,onPick:(i,k)=>{const same=UI.ch.sel===i&&UI.ch.bar===k;UI.ch.sel=same?null:i;UI.ch.bar=same?null:k;drawJapanBars(false)}});
 }
 /* the last finished week against the plan it started with, and how the outlook moved because of it */
 function kChanges(ws,m,cr){
@@ -282,12 +283,15 @@ function drawChart(bs,S,o){
   for(const v of niceTicks(0,hi,4)){s+=`<line class="grid" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`;ax+=`<text class="axis" x="${AX-6}" y="${Y(v)+4}" text-anchor="end">${kfmt(v)}</text>`}
   if(S.mode==="total"){
     const bw=Math.max(6,Math.min(20,(slot-18)/3));let anyX=false;
-    bs.forEach((b,i)=>{const cx=slot*(i+.5),p=b.inc-b.exp,r=reg(b),on=S.sel==null||S.sel===i,op=on?1:.4;
-      s+=`<path d="${barPath(cx-bw-2,bw,Y,b.inc)}" fill="var(--inc)" opacity="${op}"/><path d="${barPath(cx,bw,Y,b.exp)}" fill="var(--exp)" opacity="${op}"/>`;
-      if(r-p>=1&&r>0){anyX=true;s+=`<path d="${barPath(cx+bw+2,bw,Y,r)}" fill="none" stroke="var(--profit)" stroke-width="1.5" stroke-dasharray="3 2" opacity="${op}"/>`}
-      s+=`<path d="${barPath(cx+bw+2,bw,Y,Math.abs(p))}" fill="${p>=0?"var(--profit)":"var(--loss)"}" opacity="${op}"/>`;
-      s+=`<text class="axis" x="${cx}" y="${H-10}" text-anchor="middle">${b.label}</text>`;
-      pts.push({x:cx,y:Y(Math.max(b.inc,b.exp,Math.abs(p))),i,b})});
+    const one=S.bar&&o.pop;
+    bs.forEach((b,i)=>{const cx=slot*(i+.5),p=b.inc-b.exp,r=reg(b),op=k=>S.sel==null||(S.sel===i&&(!one||S.bar===k))?1:.35;
+      const xs={inc:cx-bw-2,exp:cx,net:cx+bw+2};
+      s+=`<path d="${barPath(xs.inc,bw,Y,b.inc)}" fill="var(--inc)" opacity="${op("inc")}"/><path d="${barPath(xs.exp,bw,Y,b.exp)}" fill="var(--exp)" opacity="${op("exp")}"/>`;
+      if(r-p>=1&&r>0){anyX=true;s+=`<path d="${barPath(xs.net,bw,Y,r)}" fill="none" stroke="var(--profit)" stroke-width="1.5" stroke-dasharray="3 2" opacity="${op("net")}"/>`}
+      s+=`<path d="${barPath(xs.net,bw,Y,Math.abs(p))}" fill="${p>=0?"var(--profit)":"var(--loss)"}" opacity="${op("net")}"/>`;
+      s+=`<text class="axis" x="${cx}" y="${H-10}" text-anchor="middle" ${S.sel===i?'style="font-weight:700;fill:var(--ink)"':""}>${b.label}</text>`;
+      if(o.pop){pts.push({x:xs.inc,y:Y(b.inc),i,b,k:"inc"},{x:xs.exp,y:Y(b.exp),i,b,k:"exp"},{x:xs.net,y:Y(Math.max(Math.abs(p),r>p?r:0)),i,b,k:"net"})}
+      else pts.push({x:cx,y:Y(Math.max(b.inc,b.exp,Math.abs(p))),i,b})});
     if(need){s+=`<line x1="0" x2="${W}" y1="${Y(need)}" y2="${Y(need)}" stroke="var(--series-2)" stroke-width="1.5" stroke-dasharray="6 4"/>`;ax+=`<text class="lbl" x="${AX-6}" y="${Y(need)+4}" text-anchor="end" fill="var(--series-2)">${eur(need)}</text>`}
     legend=`<span><i style="background:var(--inc)"></i>доходы</span><span><i style="background:var(--exp)"></i>расходы</span><span><i style="background:var(--profit)"></i>отложено</span><span><i style="background:var(--loss)"></i>минус</span>`+(anyX?`<span><i class="ghost" style="border-color:var(--profit)"></i>без разовых</span>`:"")+(need?`<span><i class="dash" style="background:repeating-linear-gradient(90deg,var(--series-2) 0 4px,transparent 4px 7px)"></i>норма KAI ${eur(need)} €/нед</span>`:"");
   }else{
@@ -305,17 +309,22 @@ function drawChart(bs,S,o){
   if(o.focusSel&&S.sel!=null){const want=slot*(S.sel+.5)-sc.clientWidth/2;sc.scrollLeft=(!o.first&&prevX!=null&&Math.abs(prevX-want)<sc.clientWidth/2-slot)?prevX:Math.max(0,want)}
   else sc.scrollLeft=(!o.first&&prevX!=null)?prevX:sc.scrollWidth;
   const inner=box.querySelector(".ch-inner");
-  attachTip(inner,pts,null,q=>o.onPick&&o.onPick(q.i));
-  /* Floating card over the chart instead of a list below it: the page keeps its height */
+  attachTip(inner,pts,null,q=>o.onPick&&o.onPick(q.i,q.k));
+  /* A small card beside the one tapped bar: income, spending, or saved (with the no-one-offs figure when it differs) */
   if(o.pop&&S.mode==="total"&&S.sel!=null&&bs[S.sel]){
-    const b=bs[S.sel],p=b.inc-b.exp,r=reg(b),row=(k,v,c)=>`<div><span>${k}</span><span class="num ${c||""}">${v}</span></div>`;
+    const b=bs[S.sel],p=b.inc-b.exp,r=reg(b),k=S.bar||"net",row=(t,v,c)=>`<div><span>${t}</span><span class="num ${c||""}">${v}</span></div>`;
     const pop=document.createElement("div");pop.className="ch-pop";
-    pop.innerHTML=`<div class="hd"><b>${esc(b.label)}${b.year?" "+b.year:""}</b>${S.group==="week"?`<span>${dm(b.start)}–${dmy(b.end-DAY)}</span>`:""}</div>`
-      +row("Доходы",nf2.format(b.inc)+" €","pos-t")+row("Расходы",nf2.format(b.exp)+" €")+row(p>=0?"Отложено":"Минус",nf2.format(p)+" €",p>=0?"pos-t":"neg-t")+(Math.abs(r-p)>=1?row("Без разовых",signed(r)+" €"):"");
+    let body;
+    if(k==="inc")body=row("Доходы",nf2.format(b.inc)+" €","pos-t");
+    else if(k==="exp")body=row("Расходы",nf2.format(b.exp)+" €");
+    else body=row(p>=0?"Отложено":"Минус",nf2.format(p)+" €",p>=0?"pos-t":"neg-t")+(Math.abs(r-p)>=1?row("Без разовых",nf2.format(r)+" €",r>=0?"pos-t":"neg-t"):"");
+    pop.innerHTML=`<div class="hd"><span>${S.group==="week"?dm(b.start)+"–"+dm(b.end-DAY):esc(b.label)+(b.year?" "+b.year:"")}</span></div>`+body;
     inner.appendChild(pop);
-    /* beside the selected week, never over its bars: to the right if it fits (or if there is more room there), otherwise to the left */
-    const w=pop.offsetWidth,vl=sc.scrollLeft,vr=Math.min(W,vl+sc.clientWidth),s0=slot*S.sel,s1=slot*(S.sel+1);
-    let L=(vr-s1>=w+6||vr-s1>=s0-vl)?s1+2:s0-w-2;L=Math.max(vl+4,Math.min(L,vr-w-4));pop.style.left=L+"px";
+    const q=pts.find(t=>t.i===S.sel&&t.k===k)||{x:slot*(S.sel+.5),y:T};
+    const bw=Math.max(6,Math.min(20,(slot-18)/3)),w=pop.offsetWidth,hh=pop.offsetHeight,vl=sc.scrollLeft,vr=Math.min(W,vl+sc.clientWidth),bx0=q.x-bw/2,bx1=q.x+bw/2;
+    let L=(vr-bx1>=w+8||vr-bx1>=bx0-vl)?bx1+6:bx0-w-6;L=Math.max(vl+4,Math.min(L,vr-w-4));
+    const top=Math.max(4,Math.min(q.y-8,H-B-hh-4));
+    pop.style.left=L+"px";pop.style.top=top+"px";
   }
 }
 

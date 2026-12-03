@@ -129,7 +129,7 @@ document.addEventListener("click",e=>{
     case "allweeks":UI.showAllWeeks=!UI.showAllWeeks;render();break;
     case "ksettings":if(PRIVATE){toast("Настройки цели сейчас недоступны");break}openKSettings();break;
     case "chmode":UI.ch.mode=v;UI.ch.sel=null;render();break;
-    case "chgroup":UI.ch.group=v;UI.ch.sel=null;render();break;
+    case "chgroup":UI.ch.group=v;UI.ch.sel=null;UI.ch.bar=null;render();break;
     case "newacc":openAccount(null);break;
     case "editacc":openAccount(v);break;
     case "transfer":openTransfer(null);break;

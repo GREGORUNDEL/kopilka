@@ -155,6 +155,7 @@ function resetTransient(){let ch=false;
   if(UI.ov.open){UI.ov.open=null;ch=true}
   if(UI.avgScale&&UI.avgScale!=="month"){UI.avgScale="month";ch=true}
   if(UI.planScale&&UI.planScale!=="week"){UI.planScale="week";ch=true}
+  if(UI.ch.sel!=null){UI.ch.sel=null;UI.ch.bar=null;ch=true}
   if(UI.opsPrev){UI.ops={...UI.opsPrev,q:""};UI.opsPrev=null;ch=true}
   else if(UI.ops.cat||UI.ops.tag){UI.ops.cat=null;UI.ops.tag=null;ch=true}
   return ch}
