@@ -146,8 +146,11 @@ function planCard(){
 function goalLine(){
   const K=kNow();if(!K.m)return"";const g=K.m.budgets[UI.budget].KAI,p=Math.max(0,Math.min(1,g.progress));
   return `<button class="goal-line" data-act="tab" data-v="kopilka" aria-label="Открыть Копилку"><span class="gbar${UI.hideBal?" veil":""}">${UI.hideBal?'<i style="width:50%"></i>':`<i data-bar="goal" style="width:${(p*100).toFixed(1)}%"></i>`}</span>
-    <span class="gtxt${UI.hideBal?" veil":""}">${UI.hideBal?"<b class=\"num\">88%</b> цели KAI · ещё 88 888 € · прогноз +8 888":`<b class="num">${nf0.format(g.progress*100)}%</b> цели KAI · ещё ${eur(Math.max(0,g.goal-K.m.bal))} € · прогноз <span class="${g.fc>=0?"pos-t":"neg-t"}">${signed(g.fc)}</span>`}</span></button>`;
+    <span class="gtxt${UI.hideBal?" veil":""}">${UI.hideBal?"<b class=\"num\">88%</b> цели KAI · ещё 88 888 € · прогноз +8 888":`<b class="num">${nf0.format(g.progress*100)}%</b> цели KAI · ещё ${eur(Math.max(0,g.goal-K.m.bal))} € · прогноз <span class="${g.fcRH>=0?"pos-t":"neg-t"}">${signed(g.fcRH)}</span>`}</span></button>`;
 }
+const MONTHS_IN=["январе","феврале","марте","апреле","мае","июне","июле","августе","сентябре","октябре","ноябре","декабре"];
+function oneLimitRow(){const M=monthOneoffs();if(!M.limit)return"";const over=M.sum>M.limit,w=Math.min(1,M.sum/M.limit)*100;
+  return `<div class="b-one${over?" over":""}"><span>Разовые в ${MONTHS_IN[M.month]}</span><span class="num"><b>${eur(M.sum)}</b> из ${eur(M.limit)} €</span><i><b data-bar="one" style="width:${w.toFixed(1)}%"></b></i></div>`}
 function budgetCard(){
   const B=weekBudget();if(!B)return"";const c=B.cur,neg=B.left<0;
   const lifeW=Math.max(B.budget,B.spent,1),dW=Math.max(0,c.daily)/lifeW*100,fW=Math.max(0,c.free)/lifeW*100;
@@ -158,6 +161,7 @@ function budgetCard(){
     <span class="b-main"><span class="b-big num ${neg?"neg-t":""}"><span data-roll="left" data-v="${Math.abs(B.left).toFixed(2)}" data-fmt="eur">${eur(Math.abs(B.left))}</span> €</span><span class="b-cap">${neg?"перерасход недели":"можно потратить"}<br>${head}${!neg&&B.daysLeft>1?` · ≈ ${eur(B.left/B.daysLeft)} €/день`:""}</span></span>
     <span class="b-chev">${svgI("chevD")}</span></button>
     <div class="b-bar" role="img" aria-label="Потрачено ${eur(B.spent)} из ${eur(B.budget)} €"><i class="d" data-bar="bd" style="width:${dW.toFixed(1)}%"></i><i class="f" data-bar="bf" style="width:${fW.toFixed(1)}%"></i></div>
+    ${oneLimitRow()}
     <div class="b-more" ${open?"":"hidden"}><div class="rows">`;
   if(B.usual){
     h+=row("Еда и обязательное, обычно",eur(B.uDaily)+" €","","в среднем за неделю");

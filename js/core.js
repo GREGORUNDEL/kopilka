@@ -4,7 +4,7 @@
 
 /* ================= constants ================= */
 const DAY=864e5, KEY="finance.v1", AKEY="kopilka.auth", DEFAULT_REPO="GREGORUNDEL/kopilka-data", DATA_PATH="finance.json";
-const KDEF={deadline:"2028-03-12",months:24,mine:210000,comfort:180000,SNG:1840000,KAI:2270000,extraEur:3000,tutorEur:1000,holidayEur:2600,window:13,extraPayouts:1,manualRate:null};
+const KDEF={deadline:"2028-03-12",months:24,mine:210000,comfort:180000,SNG:1840000,KAI:2270000,extraEur:3000,tutorEur:1000,holidayEur:2600,window:13,oneWindow:26,oneLimit:200,extraPayouts:1,manualRate:null};
 /* SNG stays in the model (goal, norm, forecast are still computed); it is only hidden from the screens.
    Set SHOW_SNG=true to show it again everywhere. */
 const SHOW_SNG=false;
@@ -192,7 +192,9 @@ const goal=(budgetYen,schoolYen,rate,c)=>(budgetYen*c.months+schoolYen)/rate+c.e
    - base  = savings at the end of the last finished week; the current week starts from it;
    - left  = weeks from the start of the current week to the deadline, plus the extra payouts;
    - need  = (goal − base) / left — the weekly norm, fixed for the whole current week;
-   - fc    = base + pace × left − goal (what you'd have on the deadline at this pace, without new one-offs).
+   - fc    = base + pace × left − goal (what you'd have on the deadline at this pace, without new one-offs);
+   - oneAvg = usual one-off spending per finished week (last c.oneWindow weeks; one-off income is not netted, so it never looks rosier);
+   - fcR   = fc − oneAvg × left — the realistic forecast: one-offs keep coming as they did; fcRH adds the expected holiday pay.
    bal (shown as «накоплено» and the progress bar) is the live balance, current week included. */
 function kMetrics(ws,rate,c){
   if(!ws.length||!rate)return null;
@@ -206,11 +208,16 @@ function kMetrics(ws,rate,c){
   const win=Math.min(c.window,done.length),recent=done.slice(-win);
   const pace=recent.reduce((a,w)=>a+reg(w),0)/win,all=done.reduce((a,w)=>a+reg(w),0)/done.length;
   const netPace=recent.reduce((a,w)=>a+w.saved,0)/win,oneoffs=ws.reduce((a,w)=>a+(w.oneoff||0),0);
-  const out={bal,base,left,pace,all,netPace,oneoffs,win,n:done.length,lastMonday:lastDone.monday,budgets:{}};
+  const ow=Math.min(c.oneWindow||26,done.length),oneAvg=done.slice(-ow).reduce((a,w)=>a+(w.oneoff||0),0)/ow;
+  const out={bal,base,left,pace,all,netPace,oneoffs,oneAvg,ow,win,n:done.length,lastMonday:lastDone.monday,budgets:{}};
   for(const b of ["mine","comfort"]){out.budgets[b]={};for(const s of ["SNG","KAI"]){const g=goal(c[b],c[s],rate,c);
-    out.budgets[b][s]={goal:g,progress:bal/g,need:left?(g-base)/left:0,fc:base+pace*left-g,fcH:base+pace*left+c.holidayEur-g}}}
+    out.budgets[b][s]={goal:g,progress:bal/g,need:left?(g-base)/left:0,fc:base+pace*left-g,fcH:base+pace*left+c.holidayEur-g,fcR:base+(pace-oneAvg)*left-g,fcRH:base+(pace-oneAvg)*left+c.holidayEur-g}}}
   return out;
 }
+/* one-off spending in the current calendar month (all included accounts), for the monthly limit */
+function monthOneoffs(){const n=new Date(todayMs()),from=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),1),to=Date.UTC(n.getUTCFullYear(),n.getUTCMonth()+1,1);
+  let sum=0;for(const o of opsList()){if(o.type!=="expense"||!o.oneoff)continue;const t=parseD(o.date);if(t<from||t>=to)continue;const a=account(o.accountId);if(!a||a.exclude)continue;sum+=opEUR(o)}
+  return{sum,limit:kcfg().oneLimit||0,month:n.getUTCMonth()}}
 /* the yen rate for the plan is the one of last Sunday, so goals and the weekly norm change once a week, like everything else */
 function planRate(){const c=kcfg();if(typeof c.manualRate==="number"&&c.manualRate>0)return{rate:c.manualRate,date:null,manual:true};const r=rateAt(iso(mondayOf(todayMs())-DAY));return r?{...r,manual:false}:null}
 function kNow(){const ws=kopWeeks(),r=planRate();return{ws,r,m:r?kMetrics(ws,r.rate,kcfg()):null}}

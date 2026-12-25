@@ -131,8 +131,8 @@ function renderKopilka(){
       <circle class="fill" data-ring="${s}" cx="26" cy="26" r="22" stroke="${col}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}"/><text class="vn" x="26" y="27" data-roll="kP${s}" data-v="${(x.progress*100).toFixed(2)}" data-fmt="pct">${nf0.format(x.progress*100)}%</text></svg>
       <div style="min-width:0"><h3><span class="dot" style="background:${col}"></span>${s}</h3><div class="goal">цель <span class="vn num"><span data-roll="kG${s}" data-v="${x.goal.toFixed(2)}" data-fmt="eur">${eur(x.goal)}</span> €</span></div></div></div>
       <div class="rows"><div class="r"><span class="k">Нужно в нед.</span><span class="v num"><span data-roll="kN${s}" data-v="${x.need.toFixed(2)}" data-fmt="eur">${eur(x.need)}</span></span></div>
-      <div class="r"><span class="k">Прогноз</span><span class="pill num ${x.fc>=0?"pos":"neg"}">${signed(x.fc)}</span></div>
-      <div class="r"><span class="k">+ отпускные</span><span class="v num ${x.fcH>=0?"pos-t":"neg-t"}">${signed(x.fcH)}</span></div></div></article>`}).join("")+`</section>`;
+      <div class="r"><span class="k">Прогноз<small>разовые ≈ ${eur(m.oneAvg)} €/нед, отпускные ${eur(c.holidayEur)} €</small></span><span class="pill num ${x.fcRH>=0?"pos":"neg"}">${signed(x.fcRH)}</span></div>
+      <div class="r"><span class="k">Без разовых</span><span class="v num ${x.fcH>=0?"pos-t":"neg-t"}">${signed(x.fcH)}</span></div></div></article>`}).join("")+`</section>`;
   h+=planCard();
   h+=`<section id="kChanges"><p class="section-label">Что изменилось за неделю</p><div class="card changes">${kChanges(ws,m,cr)}</div></section>`;
   h+=`<section id="kWeeks"><p class="section-label">Недели</p><div class="list flat">${kWeekList(ws)}</div></section>`;
@@ -162,13 +162,13 @@ function kChanges(ws,m,cr){
   const pm=kMetrics(prevW,pr?pr.rate:cr.rate,c),cur=m.budgets[UI.budget],old=pm.budgets[UI.budget],last=done[done.length-1];
   const row=(k,v,cls)=>`<div class="r"><span class="k">${k}</span><span class="v num ${cls||""}">${bl(v)}</span></div>`;
   const d=(x,y)=>({t:signed(x-y),c:x-y>=0?"pos-t":"neg-t"});
-  const dp=d(m.pace,pm.pace),dS=d(cur.SNG.fc,old.SNG.fc),dK=d(cur.KAI.fc,old.KAI.fc),gd=cur.KAI.goal-old.KAI.goal,lr=reg(last);
+  const dp=d(m.pace,pm.pace),dS=d(cur.SNG.fc,old.SNG.fc),dK=d(cur.KAI.fcRH,old.KAI.fcRH),gd=cur.KAI.goal-old.KAI.goal,lr=reg(last);
   const nd=old.KAI.need;
   let h=row("Неделя "+dm(parseD(last.monday))+"–"+dm(parseD(last.monday)+6*DAY),signed(last.saved)+" € · норма KAI "+eur(nd),hasX(last)?"":(last.saved>=nd?"pos-t":"neg-t"));
   if(hasX(last))h+=row("Без разовых"+(last.note?"<small>"+esc(last.note)+"</small>":""),signed(lr)+" €",lr>=nd?"pos-t":"neg-t");
   h+=row("Темп",eur(pm.pace)+" → "+eur(m.pace)+" ("+dp.t+")",dp.c);
   if(SHOW_SNG)h+=row("Прогноз SNG",signed(old.SNG.fc)+" → "+signed(cur.SNG.fc),dS.c);
-  h+=row("Прогноз KAI",signed(old.KAI.fc)+" → "+signed(cur.KAI.fc),dK.c);
+  h+=row("Прогноз KAI",signed(old.KAI.fcRH)+" → "+signed(cur.KAI.fcRH),dK.c);
   h+=row("Цель KAI от курса",(gd>0?"дороже на ":"дешевле на ")+eur(Math.abs(gd))+" €",gd>0?"neg-t":"pos-t");
   return h;
 }
@@ -204,7 +204,7 @@ function kPath(ws,m){
   const c=kcfg(),W=340,H=210,L0=34,R=58,T=10,B=22,g=m.budgets[UI.budget];
   const pts=ws.filter(w=>typeof w.balance==="number").map(w=>({t:parseD(w.monday)+6*DAY,v:w.balance,w}));
   if(!pts.length){$("pathChart").innerHTML='<div class="empty">Укажи остаток хотя бы в одной неделе.</div>';return}
-  const t0=pts[0].t,t1=parseD(c.deadline),endV=m.base+m.pace*m.left,yMax=Math.max(...SCHOOLS().map(s=>g[s].goal),endV)*1.06;
+  const t0=pts[0].t,t1=parseD(c.deadline),endV=m.base+(m.pace-m.oneAvg)*m.left+c.holidayEur,yMax=Math.max(...SCHOOLS().map(s=>g[s].goal),endV)*1.06;
   const X=t=>L0+(t-t0)/(t1-t0||1)*(W-L0-R),Y=v=>T+(1-v/yMax)*(H-T-B);
   let s="";
   for(const v of niceTicks(0,yMax,4))s+=`<line class="grid" x1="${L0}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis vn" x="${L0-6}" y="${Y(v)+4}" text-anchor="end">${kfmt(v)}</text>`;
@@ -219,7 +219,7 @@ function kPath(ws,m){
   s+=`<circle cx="${X(lp.t)}" cy="${Y(lp.v)}" r="4.5" fill="var(--ai)" stroke="var(--surface-raised)" stroke-width="2"/><circle cx="${X(t1)}" cy="${Y(endV)}" r="4" fill="var(--surface-raised)" stroke="var(--ink)" stroke-width="2"/>`;
   s+=`<line class="cross" y1="${T}" y2="${H-B}" stroke="var(--ink-muted)" stroke-width="1" style="display:none"/><circle class="mark" r="5" fill="var(--ai)" stroke="var(--surface-raised)" stroke-width="2" style="display:none"/>`;
   $("pathChart").innerHTML=svgEl(W,H,s);
-  $("pathCap").innerHTML="Прогноз к "+dmy(t1)+": "+bl(eur(endV))+" € при темпе "+bl(eur(m.pace))+" €/нед, без новых разовых трат"+(m.oneoffs>0?" · разовые за всё время "+bl(eur(m.oneoffs))+" €":"");
+  $("pathCap").innerHTML="Прогноз к "+dmy(t1)+": "+bl(eur(endV))+" € — темп "+bl(eur(m.pace))+" €/нед минус обычные разовые "+bl(eur(m.oneAvg))+" €/нед, плюс отпускные "+bl(eur(c.holidayEur))+" €";
   $("pathLegend").innerHTML=`<span><i class="line" style="background:var(--ai)"></i>накоплено</span><span><i class="dash"></i>прогноз</span>${SHOW_SNG?'<span><i class="line" style="background:var(--series-1)"></i>цель SNG</span>':""}<span><i class="line" style="background:var(--series-2)"></i>цель KAI</span>`;
   const tp=pts.map(p=>({x:X(p.t),y:Y(p.v),p}));tp.push({x:X(t1),y:Y(endV),fc:true});
   attachTip($("pathChart"),tp,q=>q.fc?`прогноз ${dmy(t1)}<br><b>${eur(endV)} €</b>`:`${dm(q.p.t-6*DAY)}–${dm(q.p.t)}<br><b>${eur(q.p.v)} €</b>`);

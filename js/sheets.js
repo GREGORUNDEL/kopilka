@@ -273,12 +273,13 @@ function openKSettings(){
     ${[["sMine","Мой бюджет","¥ в месяц",c.mine],["sComfort","Минимум","¥ в месяц",c.comfort],["sMonths","Месяцев жизни","",c.months],...(SHOW_SNG?[["sSNG","Школа SNG","¥ за весь курс",c.SNG]]:[]),["sKAI","Школа KAI","¥ за весь курс",c.KAI],["sExtra","Доп. расходы","€, билет, телефон, рисоварка",c.extraEur],["sTutor","Преподаватель","€, для всех целей",c.tutorEur]].map(([id,l,s,v])=>`<div class="field"><label for="${id}">${l}${s?`<small>${s}</small>`:""}</label><input id="${id}" inputmode="numeric" value="${esc(v)}"></div>`).join("")}</div>
     <p class="section-label" style="margin-bottom:-10px">Срок и выплаты</p><div class="form">
     <div class="field"><label for="sDeadline">Последний день</label><input type="date" id="sDeadline" value="${esc(c.deadline)}"></div>
-    <div class="field"><label for="sHoliday">Отпускные<small>€, лето 2027 + выплата при увольнении</small></label><input id="sHoliday" inputmode="numeric" value="${esc(c.holidayEur)}"></div>
+    <div class="field"><label for="sHoliday">Отпускные<small>€ на руки, ещё не пришедшие: выплата при переходе + при увольнении</small></label><input id="sHoliday" inputmode="numeric" value="${esc(c.holidayEur)}"></div>
+    <div class="field"><label for="sOneLimit">Лимит разовых<small>€ в месяц, полоса в карточке недели</small></label><input id="sOneLimit" inputmode="numeric" value="${esc(c.oneLimit)}"></div>
     <div class="field"><label for="sWindow">Окно темпа<small>недель для среднего</small></label><input id="sWindow" inputmode="numeric" value="${esc(c.window)}"></div>
     <div class="field"><label for="sLedger">Недели из операций с<small>раньше — ручные недели</small></label><input type="date" id="sLedger" value="${esc(ledgerStart())}"></div></div>`;
   function save(){const r=$("sRate").value.trim();const n={manualRate:r?num(r):null,mine:num($("sMine").value),comfort:num($("sComfort").value),months:num($("sMonths").value),SNG:$("sSNG")?num($("sSNG").value):c.SNG,KAI:num($("sKAI").value),
-      extraEur:num($("sExtra").value),tutorEur:num($("sTutor").value),deadline:$("sDeadline").value,holidayEur:num($("sHoliday").value),window:Math.max(1,Math.round(num($("sWindow").value))),extraPayouts:c.extraPayouts};
-    for(const k of ["mine","comfort","months","SNG","KAI","extraEur","tutorEur","holidayEur","window"])if(!isFinite(n[k])||n[k]<0)return err(sh.body,"Проверь поля: все суммы должны быть числами.");
+      extraEur:num($("sExtra").value),tutorEur:num($("sTutor").value),deadline:$("sDeadline").value,holidayEur:num($("sHoliday").value),oneLimit:num($("sOneLimit").value),oneWindow:c.oneWindow,window:Math.max(1,Math.round(num($("sWindow").value))),extraPayouts:c.extraPayouts};
+    for(const k of ["mine","comfort","months","SNG","KAI","extraEur","tutorEur","holidayEur","oneLimit","window"])if(!isFinite(n[k])||n[k]<0)return err(sh.body,"Проверь поля: все суммы должны быть числами.");
     if(n.manualRate!==null&&!(n.manualRate>50))return err(sh.body,"Курс выглядит неверно.");if(!n.deadline)return err(sh.body,"Укажи последний день.");
     const t=nowIso();D.kopilka.config={...n,updatedAt:t};const lv=$("sLedger").value;if(lv&&lv!==ledgerStart())D.settings={...settings(),ledgerStart:iso(mondayOf(parseD(lv))),updatedAt:t};
     closeSheet();changed()}
