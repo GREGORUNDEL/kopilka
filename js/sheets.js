@@ -79,7 +79,7 @@ function openOp(id,preset){
     sh.body.innerHTML=h;
     // bindings
     const B=sh.body;
-    B.querySelector('[data-x="amount"]').onclick=()=>{st.kb=true;document.activeElement&&document.activeElement.blur();drawPad();B.querySelector(".amount-box").classList.add("focus")};
+    B.querySelector('[data-x="amount"]').onclick=()=>{st.kb=true;document.activeElement&&document.activeElement.blur();sh.el.focus({preventScroll:true});drawPad();B.querySelector(".amount-box").classList.add("focus")};
     B.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{st.accountId=b.dataset.acc;st.accTouched=true;draw()});
     B.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{st.categoryId=b.dataset.cat;st._needCat=false;const c=category(st.categoryId);if(!st.oneoffTouched&&c)st.oneoff=!!c.oneoff;draw()});
     const ac=B.querySelector('[data-x="allcats"]');if(ac)ac.onclick=()=>{st.showAll=!st.showAll;draw()};
