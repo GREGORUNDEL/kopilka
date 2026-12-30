@@ -4,7 +4,7 @@
 
 /* ================= constants ================= */
 const DAY=864e5, KEY="finance.v1", AKEY="kopilka.auth", DEFAULT_REPO="GREGORUNDEL/kopilka-data", DATA_PATH="finance.json";
-const KDEF={deadline:"2028-03-12",months:24,mine:210000,comfort:180000,SNG:1840000,KAI:2270000,extraEur:3000,tutorEur:1000,holidayEur:2600,window:13,oneWindow:26,oneLimit:200,extraPayouts:1,manualRate:null};
+const KDEF={deadline:"2028-03-12",months:24,mine:165000,workYen:66000,SNG:1840000,KAI:2270000,setupYen:520000,afterYen:700000,extraEur:0,tutorEur:1000,holidayEur:2600,window:13,oneWindow:26,oneLimit:200,extraPayouts:1,manualRate:null};
 /* SNG stays in the model (goal, norm, forecast are still computed); it is only hidden from the screens.
    Set SHOW_SNG=true to show it again everywhere. */
 const SHOW_SNG=false;
@@ -88,7 +88,8 @@ const category=id=>D.categories[id];
 const tagsList=()=>live(D.tags).sort(byOrder);
 const opsList=()=>live(D.ops).filter(o=>typeof o.date==="string"&&typeof o.amount==="number");
 const settings=()=>({defaultAccount:null,fxManual:{},ledgerStart:null,...(D.settings||{})});
-const kcfg=()=>({...KDEF,...(D.kopilka&&D.kopilka.config||{})});
+/* plan settings. "comfort" is the plan with a part-time job in Japan: living budget minus the average job income (¥/month over all months) */
+const kcfg=()=>{const c={...KDEF,...(D.kopilka&&D.kopilka.config||{})};c.comfort=Math.max(0,c.mine-(c.workYen||0));return c};
 const ledgerStart=()=>settings().ledgerStart||(D.kopilka&&D.kopilka.ledgerStart)||"2026-10-26";
 function put(coll,obj){obj.updatedAt=nowIso();D[coll][obj.id]=obj}
 function changed(){D.dirty=true;persist();render();if(getAuth())navigator.onLine?scheduleSync():setStatus("offline")}
@@ -186,7 +187,9 @@ function kopWeeks(){
 }
 function rateAt(dateIso){const keys=Object.keys(D.rates||{}).sort();let best=null;for(const k of keys){if(k<=dateIso)best=k;else break}if(!best&&keys.length)best=keys[0];return best?{date:best,rate:D.rates[best]}:null}
 function jpyRate(){const c=kcfg();if(typeof c.manualRate==="number"&&c.manualRate>0)return{rate:c.manualRate,date:null,manual:true};const r=rateAt(todayIso());return r?{...r,manual:false}:null}
-const goal=(budgetYen,schoolYen,rate,c)=>(budgetYen*c.months+schoolYen)/rate+c.extraEur+(c.tutorEur||0); // tutorEur: private teacher, same for every goal
+/* everything spent in Japan is in yen (living, school, setup, money for the switch to a work visa after school) so it follows the rate;
+   only the tutor here and any legacy extraEur stay in euros */
+const goal=(budgetYen,schoolYen,rate,c)=>(budgetYen*c.months+schoolYen+(c.setupYen||0)+(c.afterYen||0))/rate+(c.extraEur||0)+(c.tutorEur||0);
 /* Savings model. Only finished weeks drive the plan, so nothing jumps around during the week:
    - pace  = average saved per finished week, one-offs set apart (last c.window weeks);
    - base  = savings at the end of the last finished week; the current week starts from it;
