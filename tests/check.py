@@ -199,14 +199,13 @@ def py_budget(d, today):
             "expInc": cur["inc"] if arrived else avg, "cur": cur}
 
 # Копилка: цели, темп, норма, прогноз — по законченным неделям (см. kMetrics в js/core.js)
-KDEF = dict(deadline="2028-03-12", months=24, mine=165000, workYen=66000, SNG=1840000, KAI=2270000,
-            setupYen=520000, afterYen=700000, extraEur=0, tutorEur=1000, holidayEur=2600, window=13, extraPayouts=1, manualRate=None, oneWindow=26, oneLimit=200)
+KDEF = dict(deadline="2028-03-12", months=24, mine=170000, SNG=1840000, KAI=2270000,
+            extraEur=3000, tutorEur=1000, holidayEur=2600, window=13, extraPayouts=1, manualRate=None, oneWindow=26, oneLimit=200)
 
 def py_plan(d, today):
     if any(w for w in live((d.get("kopilka") or {}).get("weeks")) if w.get("monday", "9") < ledger_start(d).isoformat()):
         return None  # ручные недели до начала учёта здесь не моделируются
     c = {**KDEF, **((d.get("kopilka") or {}).get("config") or {})}
-    c["comfort"] = max(0, c["mine"] - (c.get("workYen") or 0))  # план «С подработкой»
     rates = d.get("rates") or {}
     if c["manualRate"]:
         rate = c["manualRate"]
@@ -230,10 +229,9 @@ def py_plan(d, today):
     ow = min(c.get("oneWindow", 26), len(done))
     one_avg = sum(round(w["oneoff"], 2) for w in done[-ow:]) / ow  # обычные разовые: только траты, разовый доход не вычитаем
     out = {"rate": rate, "base": base, "bal": bal, "left": left, "win": win, "pace": pace, "oneAvg": one_avg, "goals": {}}
-    for b in ("mine", "comfort"):
+    for b in ("mine",):
         for s in ("SNG", "KAI"):
-            g = (c[b] * c["months"] + c[s] + (c.get("setupYen") or 0) + (c.get("afterYen") or 0)) / rate \
-                + (c.get("extraEur") or 0) + (c.get("tutorEur") or 0)
+            g = (c[b] * c["months"] + c[s]) / rate + (c.get("extraEur") or 0) + (c.get("tutorEur") or 0)
             out["goals"][f"{b}.{s}"] = dict(goal=g, progress=bal / g, need=(g - base) / left if left else 0,
                                             fc=base + pace * left - g, fcH=base + pace * left + c["holidayEur"] - g,
                                             fcR=base + (pace - one_avg) * left - g,
@@ -314,7 +312,7 @@ def run_app(data, now=None):
             const acc=Object.values(D.accounts).filter(a=>a&&!a.deleted).map(a=>({id:a.id,bal:K.accBalance(a.id)}));
             const KN=K.kNow(),m=KN.m,A=K.avgData();
             const plan=m&&{rate:KN.r.rate,base:m.base,bal:m.bal,left:m.left,win:m.win,pace:m.pace,oneAvg:m.oneAvg,goals:Object.fromEntries(
-              ["mine","comfort"].flatMap(b=>["SNG","KAI"].map(s=>[b+"."+s,m.budgets[b][s]])))};
+              ["mine"].flatMap(b=>["SNG","KAI"].map(s=>[b+"."+s,m.budgets[b][s]])))};
             const avg=A&&{rows:Object.fromEntries(A.rows.map(r=>[r.id,r.d])),mand:A.mand,other:A.other,total:A.total,one:A.one,allReg:A.allReg,inc:A.inc,days:A.days};
             return {month:K.monthOneoffs(),plan,avg,weeks:K.kopWeeks().filter(w=>w.computed),acc,total:K.totalEUR(null),
               budget:B&&{usual:B.usual,uDaily:B.uDaily,uFree:B.uFree,budget:B.budget,planLife:B.planLife,weeks:B.weeks,avgInc:B.avgInc,billShare:B.billShare,arrived:B.arrived,expInc:B.expInc,need:B.need,

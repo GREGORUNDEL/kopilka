@@ -4,7 +4,7 @@
 
 /* ================= constants ================= */
 const DAY=864e5, KEY="finance.v1", AKEY="kopilka.auth", DEFAULT_REPO="GREGORUNDEL/kopilka-data", DATA_PATH="finance.json";
-const KDEF={deadline:"2028-03-12",months:24,mine:165000,workYen:66000,SNG:1840000,KAI:2270000,setupYen:520000,afterYen:700000,extraEur:0,tutorEur:1000,holidayEur:2600,window:13,oneWindow:26,oneLimit:200,extraPayouts:1,manualRate:null};
+const KDEF={deadline:"2028-03-12",months:24,mine:170000,SNG:1840000,KAI:2270000,extraEur:3000,tutorEur:1000,holidayEur:2600,window:13,oneWindow:26,oneLimit:200,extraPayouts:1,manualRate:null};
 /* SNG stays in the model (goal, norm, forecast are still computed); it is only hidden from the screens.
    Set SHOW_SNG=true to show it again everywhere. */
 const SHOW_SNG=false;
@@ -88,8 +88,9 @@ const category=id=>D.categories[id];
 const tagsList=()=>live(D.tags).sort(byOrder);
 const opsList=()=>live(D.ops).filter(o=>typeof o.date==="string"&&typeof o.amount==="number");
 const settings=()=>({defaultAccount:null,fxManual:{},ledgerStart:null,...(D.settings||{})});
-/* plan settings. "comfort" is the plan with a part-time job in Japan: living budget minus the average job income (¥/month over all months) */
-const kcfg=()=>{const c={...KDEF,...(D.kopilka&&D.kopilka.config||{})};c.comfort=Math.max(0,c.mine-(c.workYen||0));return c};
+/* plan settings: one plan — living in Japan (¥/month) × months + school (¥), plus the tutor and the ticket/phone/rice cooker (€).
+   Part-time work in Japan is deliberately NOT part of the plan. Leftover keys from older configs (comfort, workYen, setupYen, afterYen) are ignored. */
+const kcfg=()=>({...KDEF,...(D.kopilka&&D.kopilka.config||{})});
 const ledgerStart=()=>settings().ledgerStart||(D.kopilka&&D.kopilka.ledgerStart)||"2026-10-26";
 function put(coll,obj){obj.updatedAt=nowIso();D[coll][obj.id]=obj}
 function changed(){D.dirty=true;persist();render();if(getAuth())navigator.onLine?scheduleSync():setStatus("offline")}
@@ -141,6 +142,7 @@ const UI=Object.assign({tab:"overview",budget:"mine",
   ov:{type:"expense",period:{kind:"week",anchor:todayIso()},accs:null,open:null},
   ops:{filter:"all",period:{kind:"week",anchor:todayIso()},accs:null,q:"",cat:null},
   ch:{mode:"total",group:"week",accs:null,sel:null},showAllWeeks:false},loadUI());
+UI.budget="mine"; /* a single plan now; an old remembered "comfort" choice must not point at a plan that no longer exists */
 UI.ov.period.anchor=todayIso();UI.ops.period.anchor=todayIso();UI.ops.cat=null;UI.ops.tag=null;UI.ops.q="";UI.ov.open=null;UI.ch.sel=null;
 /* Every launch starts from the same view: Home tab, current week, all accounts, all categories (expenses on Home), income and expenses together on the chart. Budget, the bars/ring view and the hidden-balance switch stay remembered. */
 UI.ov.period={kind:"week",anchor:todayIso()};UI.ov.accs=null;UI.ov.type="expense";
@@ -187,9 +189,8 @@ function kopWeeks(){
 }
 function rateAt(dateIso){const keys=Object.keys(D.rates||{}).sort();let best=null;for(const k of keys){if(k<=dateIso)best=k;else break}if(!best&&keys.length)best=keys[0];return best?{date:best,rate:D.rates[best]}:null}
 function jpyRate(){const c=kcfg();if(typeof c.manualRate==="number"&&c.manualRate>0)return{rate:c.manualRate,date:null,manual:true};const r=rateAt(todayIso());return r?{...r,manual:false}:null}
-/* everything spent in Japan is in yen (living, school, setup, money for the switch to a work visa after school) so it follows the rate;
-   only the tutor here and any legacy extraEur stay in euros */
-const goal=(budgetYen,schoolYen,rate,c)=>(budgetYen*c.months+schoolYen+(c.setupYen||0)+(c.afterYen||0))/rate+(c.extraEur||0)+(c.tutorEur||0);
+/* what is spent in Japan (living, school) is in yen and follows the rate; the tutor and the ticket/phone/rice cooker are paid in euros */
+const goal=(budgetYen,schoolYen,rate,c)=>(budgetYen*c.months+schoolYen)/rate+(c.extraEur||0)+(c.tutorEur||0);
 /* Savings model. Only finished weeks drive the plan, so nothing jumps around during the week:
    - pace  = average saved per finished week, one-offs set apart (last c.window weeks);
    - base  = savings at the end of the last finished week; the current week starts from it;
@@ -213,7 +214,7 @@ function kMetrics(ws,rate,c){
   const netPace=recent.reduce((a,w)=>a+w.saved,0)/win,oneoffs=ws.reduce((a,w)=>a+(w.oneoff||0),0);
   const ow=Math.min(c.oneWindow||26,done.length),oneAvg=done.slice(-ow).reduce((a,w)=>a+(w.oneoff||0),0)/ow;
   const out={bal,base,left,pace,all,netPace,oneoffs,oneAvg,ow,win,n:done.length,lastMonday:lastDone.monday,budgets:{}};
-  for(const b of ["mine","comfort"]){out.budgets[b]={};for(const s of ["SNG","KAI"]){const g=goal(c[b],c[s],rate,c);
+  for(const b of ["mine"]){out.budgets[b]={};for(const s of ["SNG","KAI"]){const g=goal(c[b],c[s],rate,c);
     out.budgets[b][s]={goal:g,progress:bal/g,need:left?(g-base)/left:0,fc:base+pace*left-g,fcH:base+pace*left+c.holidayEur-g,fcR:base+(pace-oneAvg)*left-g,fcRH:base+(pace-oneAvg)*left+c.holidayEur-g}}}
   return out;
 }
